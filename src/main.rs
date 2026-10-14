@@ -1,17 +1,23 @@
+mod client_message;
+mod global;
+mod player;
+
 use futures_util::StreamExt;
 use std::collections::HashMap;
 use std::io;
+use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::net::TcpStream;
+use tokio::sync::Mutex;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
-mod global;
-mod player;
+use uuid::Uuid;
+
+use crate::client_message::ClientMessage;
 use crate::global::Position;
 use crate::player::PlayerData;
-use std::sync::Arc;
-use tokio::sync::Mutex;
-use uuid::Uuid;
+use crate::player::action_enums;
+use crate::player::direction_enums;
 
 async fn process_stream(
     stream: TcpStream,
@@ -48,6 +54,45 @@ async fn read_socket(
                 Some(Ok(Message::Close(_))) => {
                     println!("connection closed");
                     break;
+                }
+                Some(Ok(Message::Text(message))) => {
+                    let input: ClientMessage = serde_json::from_str(message).unwrap();
+                    match input.action {
+                        player::action_enums::Action::Move => match input.direction {
+                            // player::direction_enums::Direction::North => {
+                            //   println!("Player: {player_id} moved up!")
+                            // }
+                            // player::direction_enums::Direction::NorthWest => {}
+                            // player::direction_enums::Direction::West => {
+                            //      println!("Player: {player_id} moved left!")
+                            // }
+                            // player::direction_enums::Direction::SouthWest => {}
+                            // player::direction_enums::Direction::South => {
+                            //      println!("Player: {player_id} moved down!")
+                            // }
+                            // player::direction_enums::Direction::SouthEast => {}
+                            // player::direction_enums::Direction::East => {
+                            //      println!("Player: {player_id} moved right!")
+                            // }
+                            // player::direction_enums::Direction::NorthEast => {}
+                            'w' | 'W' => {
+                                println!("Player: {player_id} moved up!")
+                            }
+                            'a' | 'A' => {
+                                 println!("Player: {player_id} moved left!")
+                            }
+                            's' | 'S' => {
+                                 println!("Player: {player_id} moved down!")
+                            }
+                            'd'| 'D' => {
+                                println!("Player: {player_id} moved right!")
+                            }
+
+                            _ =>{
+                              
+                            }
+                        },
+                    }
                 }
 
                 Some(Ok(message)) => {
