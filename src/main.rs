@@ -76,21 +76,55 @@ async fn read_socket(
                             // }
                             // player::direction_enums::Direction::NorthEast => {}
                             'w' | 'W' => {
-                                println!("Player: {player_id} moved up!")
+                                let mut player_guard = shared.lock().await;
+                                let player_data = player_guard.get_mut(&player_id);
+
+                                if let Some(player) = player_data {
+                                    player.position.y -= 1;
+                                    println!(
+                                        "Player: {player_id} moved up! position {:?}",
+                                        player.position
+                                    )
+                                }
                             }
                             'a' | 'A' => {
-                                 println!("Player: {player_id} moved left!")
+                                let mut player_guard = shared.lock().await;
+                                let player_data = player_guard.get_mut(&player_id);
+
+                                if let Some(player) = player_data {
+                                    player.position.x -= 1;
+                                    println!(
+                                        "Player: {player_id} moved left! position {:?}",
+                                        player.position
+                                    )
+                                }
                             }
                             's' | 'S' => {
-                                 println!("Player: {player_id} moved down!")
+                                let mut player_guard = shared.lock().await;
+                                let player_data = player_guard.get_mut(&player_id);
+
+                                if let Some(player) = player_data {
+                                    player.position.y += 1;
+                                    println!(
+                                        "Player: {player_id} moved down! position {:?}",
+                                        player.position
+                                    )
+                                }
                             }
-                            'd'| 'D' => {
-                                println!("Player: {player_id} moved right!")
+                            'd' | 'D' => {
+                                let mut player_guard = shared.lock().await;
+                                let player_data = player_guard.get_mut(&player_id);
+
+                                if let Some(player) = player_data {
+                                    player.position.x += 1;
+                                    println!(
+                                        "Player: {player_id} moved right! position {:?}",
+                                        player.position
+                                    )
+                                }
                             }
 
-                            _ =>{
-                              
-                            }
+                            _ => {}
                         },
                     }
                 }
