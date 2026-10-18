@@ -9,6 +9,8 @@ use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::net::TcpStream;
 use tokio::sync::Mutex;
+use tokio::sync::broadcast;
+use tokio::sync::broadcast::Sender;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
@@ -17,6 +19,7 @@ use crate::client_message::ClientMessage;
 use crate::global::Position;
 use crate::player::PlayerData;
 use crate::player::action_enums;
+use crate::player::broadcast_position::BroadcastPosition;
 use crate::player::direction_enums;
 
 async fn process_stream(
@@ -44,11 +47,14 @@ async fn read_socket(
     shared: Arc<Mutex<HashMap<Uuid, PlayerData>>>,
     player_id: Uuid,
     player: PlayerData,
+    tx: Sender<BroadcastPosition>,
 ) {
     guard(shared.clone(), player_id, player).await;
     match websocket {
         Ok(mut websocket) => loop {
             let message = websocket.next().await;
+
+            let mut rx = tx.subscribe();
 
             match &message {
                 Some(Ok(Message::Close(_))) => {
@@ -76,11 +82,20 @@ async fn read_socket(
                             // }
                             // player::direction_enums::Direction::NorthEast => {}
                             'w' | 'W' => {
-                                let mut player_guard = shared.lock().await;
-                                let player_data = player_guard.get_mut(&player_id);
+                                let mut player_guard: tokio::sync::MutexGuard<
+                                    '_,
+                                    HashMap<Uuid, PlayerData>,
+                                > = shared.lock().await;
+                                let player_data: Option<&mut PlayerData> =
+                                    player_guard.get_mut(&player_id);
 
+                                //checking the value if its not None, as  option can be None
                                 if let Some(player) = player_data {
+                                    //using godots convention where y is reversed
                                     player.position.y -= 1;
+
+                                    //broadcast the postiion
+                                    tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
                                     println!(
                                         "Player: {player_id} moved up! position {:?}",
                                         player.position
@@ -91,8 +106,12 @@ async fn read_socket(
                                 let mut player_guard = shared.lock().await;
                                 let player_data = player_guard.get_mut(&player_id);
 
+                                //checking the value if its not None, as  option can be None
                                 if let Some(player) = player_data {
                                     player.position.x -= 1;
+
+                                    //broadcast the position
+                                    tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
                                     println!(
                                         "Player: {player_id} moved left! position {:?}",
                                         player.position
@@ -103,8 +122,13 @@ async fn read_socket(
                                 let mut player_guard = shared.lock().await;
                                 let player_data = player_guard.get_mut(&player_id);
 
+                                //checking the value if its not None, as option can be None
                                 if let Some(player) = player_data {
+                                    //using godots convention where y is reversed
                                     player.position.y += 1;
+
+                                    //broadcast the position
+                                    tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
                                     println!(
                                         "Player: {player_id} moved down! position {:?}",
                                         player.position
@@ -113,10 +137,15 @@ async fn read_socket(
                             }
                             'd' | 'D' => {
                                 let mut player_guard = shared.lock().await;
-                                let player_data = player_guard.get_mut(&player_id);
+                                let player_data: Option<&mut PlayerData> =
+                                    player_guard.get_mut(&player_id);
 
+                                //checking the value if its not None, as option can be None
                                 if let Some(player) = player_data {
                                     player.position.x += 1;
+
+                                    //broadcast the position
+                                    tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
                                     println!(
                                         "Player: {player_id} moved right! position {:?}",
                                         player.position
@@ -160,6 +189,7 @@ async fn main() -> io::Result<()> {
     let listener = TcpListener::bind("127.0.0.1:9000").await?;
 
     let shared: Arc<Mutex<HashMap<Uuid, PlayerData>>> = Arc::new(Mutex::new(HashMap::new()));
+    let (tx, _) = broadcast::channel::<BroadcastPosition>(16);
 
     let mut player_count = 0;
     loop {
@@ -179,6 +209,12 @@ async fn main() -> io::Result<()> {
             position: Position { x: 0, y: 0 },
         };
 
-        tokio::spawn(read_socket(websocket, shared.clone(), player_id, player));
+        tokio::spawn(read_socket(
+            websocket,
+            shared.clone(),
+            player_id,
+            player,
+            tx.clone(),
+        ));
     }
 }
