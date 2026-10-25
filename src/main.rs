@@ -2,6 +2,7 @@ mod client_message;
 mod global;
 mod player;
 
+use futures_util::SinkExt;
 use futures_util::StreamExt;
 use std::collections::HashMap;
 use std::io;
@@ -12,6 +13,7 @@ use tokio::sync::Mutex;
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::Sender;
 use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::accept_async;
 use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
 
@@ -52,125 +54,136 @@ async fn read_socket(
     guard(shared.clone(), player_id, player).await;
     match websocket {
         Ok(mut websocket) => loop {
-            let message = websocket.next().await;
-
             let mut rx = tx.subscribe();
 
-            match &message {
-                Some(Ok(Message::Close(_))) => {
-                    println!("connection closed");
-                    break;
-                }
-                Some(Ok(Message::Text(message))) => {
-                    let input: ClientMessage = serde_json::from_str(message).unwrap();
-                    match input.action {
-                        player::action_enums::Action::Move => match input.direction {
-                            // player::direction_enums::Direction::North => {
-                            //   println!("Player: {player_id} moved up!")
-                            // }
-                            // player::direction_enums::Direction::NorthWest => {}
-                            // player::direction_enums::Direction::West => {
-                            //      println!("Player: {player_id} moved left!")
-                            // }
-                            // player::direction_enums::Direction::SouthWest => {}
-                            // player::direction_enums::Direction::South => {
-                            //      println!("Player: {player_id} moved down!")
-                            // }
-                            // player::direction_enums::Direction::SouthEast => {}
-                            // player::direction_enums::Direction::East => {
-                            //      println!("Player: {player_id} moved right!")
-                            // }
-                            // player::direction_enums::Direction::NorthEast => {}
-                            'w' | 'W' => {
-                                let mut player_guard: tokio::sync::MutexGuard<
-                                    '_,
-                                    HashMap<Uuid, PlayerData>,
-                                > = shared.lock().await;
-                                let player_data: Option<&mut PlayerData> =
-                                    player_guard.get_mut(&player_id);
+            tokio::select! {
+              message = websocket.next() => {
+                    match &message {
+                        Some(Ok(Message::Close(_))) => {
+                            println!("connection closed");
+                            break;
+                        }
+                        Some(Ok(Message::Text(message))) => {
+                            let input: ClientMessage = serde_json::from_str(message).unwrap();
+                            match input.action {
+                                player::action_enums::Action::Move => match input.direction {
+                                    // player::direction_enums::Direction::North => {
+                                    //   println!("Player: {player_id} moved up!")
+                                    // }
+                                    // player::direction_enums::Direction::NorthWest => {}
+                                    // player::direction_enums::Direction::West => {
+                                    //      println!("Player: {player_id} moved left!")
+                                    // }
+                                    // player::direction_enums::Direction::SouthWest => {}
+                                    // player::direction_enums::Direction::South => {
+                                    //      println!("Player: {player_id} moved down!")
+                                    // }
+                                    // player::direction_enums::Direction::SouthEast => {}
+                                    // player::direction_enums::Direction::East => {
+                                    //      println!("Player: {player_id} moved right!")
+                                    // }
+                                    // player::direction_enums::Direction::NorthEast => {}
+                                    'w' | 'W' => {
+                                        let mut player_guard: tokio::sync::MutexGuard<
+                                            '_,
+                                            HashMap<Uuid, PlayerData>,
+                                        > = shared.lock().await;
+                                        let player_data: Option<&mut PlayerData> =
+                                            player_guard.get_mut(&player_id);
 
-                                //checking the value if its not None, as  option can be None
-                                if let Some(player) = player_data {
-                                    //using godots convention where y is reversed
-                                    player.position.y -= 1;
+                                        //checking the value if its not None, as  option can be None
+                                        if let Some(player) = player_data {
+                                            //using godots convention where y is reversed
+                                            player.position.y -= 1;
 
-                                    //broadcast the postiion
-                                    tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
-                                    println!(
-                                        "Player: {player_id} moved up! position {:?}",
-                                        player.position
-                                    )
-                                }
+                                            //broadcast the postiion
+                                            tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
+                                            println!(
+                                                "Player: {player_id} moved up! position {:?}",
+                                                player.position
+                                            )
+                                        }
+                                    }
+                                    'a' | 'A' => {
+                                        let mut player_guard = shared.lock().await;
+                                        let player_data = player_guard.get_mut(&player_id);
+
+                                        //checking the value if its not None, as  option can be None
+                                        if let Some(player) = player_data {
+                                            player.position.x -= 1;
+
+                                            //broadcast the position
+                                            tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
+                                            println!(
+                                                "Player: {player_id} moved left! position {:?}",
+                                                player.position
+                                            )
+                                        }
+                                    }
+                                    's' | 'S' => {
+                                        let mut player_guard = shared.lock().await;
+                                        let player_data = player_guard.get_mut(&player_id);
+
+                                        //checking the value if its not None, as option can be None
+                                        if let Some(player) = player_data {
+                                            //using godots convention where y is reversed
+                                            player.position.y += 1;
+
+                                            //broadcast the position
+                                            tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
+                                            println!(
+                                                "Player: {player_id} moved down! position {:?}",
+                                                player.position
+                                            )
+                                        }
+                                    }
+                                    'd' | 'D' => {
+                                        let mut player_guard = shared.lock().await;
+                                        let player_data: Option<&mut PlayerData> =
+                                            player_guard.get_mut(&player_id);
+
+                                        //checking the value if its not None, as option can be None
+                                        if let Some(player) = player_data {
+                                            player.position.x += 1;
+
+                                            //broadcast the position
+                                            tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
+                                            println!(
+                                                "Player: {player_id} moved right! position {:?}",
+                                                player.position
+                                            )
+                                        }
+                                    }
+
+                                    _ => {}
+                                },
                             }
-                            'a' | 'A' => {
-                                let mut player_guard = shared.lock().await;
-                                let player_data = player_guard.get_mut(&player_id);
+                        }
 
-                                //checking the value if its not None, as  option can be None
-                                if let Some(player) = player_data {
-                                    player.position.x -= 1;
+                        Some(Ok(message)) => {
+                            println!("client message: {:?}", message);
+                            let players = shared.lock().await;
+                            println!("{:?}", players);
+                        }
 
-                                    //broadcast the position
-                                    tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
-                                    println!(
-                                        "Player: {player_id} moved left! position {:?}",
-                                        player.position
-                                    )
-                                }
-                            }
-                            's' | 'S' => {
-                                let mut player_guard = shared.lock().await;
-                                let player_data = player_guard.get_mut(&player_id);
-
-                                //checking the value if its not None, as option can be None
-                                if let Some(player) = player_data {
-                                    //using godots convention where y is reversed
-                                    player.position.y += 1;
-
-                                    //broadcast the position
-                                    tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
-                                    println!(
-                                        "Player: {player_id} moved down! position {:?}",
-                                        player.position
-                                    )
-                                }
-                            }
-                            'd' | 'D' => {
-                                let mut player_guard = shared.lock().await;
-                                let player_data: Option<&mut PlayerData> =
-                                    player_guard.get_mut(&player_id);
-
-                                //checking the value if its not None, as option can be None
-                                if let Some(player) = player_data {
-                                    player.position.x += 1;
-
-                                    //broadcast the position
-                                    tx.send(BroadcastPosition { player_id, position: player.position }).unwrap();
-                                    println!(
-                                        "Player: {player_id} moved right! position {:?}",
-                                        player.position
-                                    )
-                                }
-                            }
-
-                            _ => {}
-                        },
+                        Some(Err(err)) => {
+                            println!("connection error {:?}", err);
+                            break;
+                        }
+                        None => {
+                            break;
+                        }
                     }
-                }
+              }
+              broadcast = rx.recv() =>{
+                let player_broadcast = &broadcast.unwrap();
+                let converted_player_broadcast = serde_json::to_string(&player_broadcast).unwrap();
+                let _ = websocket.send(Message::Text(converted_player_broadcast.into())).await;
+                println!(
+                    "broadcast: {player_broadcast:?} to player: {player_id}"
+                )
+              }
 
-                Some(Ok(message)) => {
-                    println!("client message: {:?}", message);
-                    let players = shared.lock().await;
-                    println!("{:?}", players);
-                }
-
-                Some(Err(err)) => {
-                    println!("connection error {:?}", err);
-                    break;
-                }
-                None => {
-                    break;
-                }
             }
         },
         Err(err) => {
