@@ -177,11 +177,16 @@ async fn read_socket(
               }
               broadcast = rx.recv() =>{
                 let player_broadcast = &broadcast.unwrap();
-                let converted_player_broadcast = serde_json::to_string(&player_broadcast).unwrap();
-                let _ = websocket.send(Message::Text(converted_player_broadcast.into())).await;
-                println!(
-                    "broadcast: {player_broadcast:?} to player: {player_id}"
-                )
+
+                // filter only the one that is not the same player_id to prevent echo
+                if player_broadcast.player_id != player_id{
+                    let converted_player_broadcast = serde_json::to_string(&player_broadcast).unwrap();
+                    let _ = websocket.send(Message::Text(converted_player_broadcast.into())).await;
+                    println!(
+                        "broadcast: {player_broadcast:?} to player: {player_id}"
+                    )
+                }
+
               }
 
             }
