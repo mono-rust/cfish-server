@@ -5,6 +5,7 @@ mod player;
 use futures_util::SinkExt;
 use futures_util::StreamExt;
 use std::collections::HashMap;
+use std::f64::consts::FRAC_1_SQRT_2;
 use std::io;
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -22,7 +23,7 @@ use crate::global::Position;
 use crate::player::PlayerData;
 use crate::player::action_enums;
 use crate::player::broadcast_position::BroadcastPosition;
-use crate::player::direction_enums;
+use crate::player::direction_enums::Direction;
 
 async fn process_stream(
     stream: TcpStream,
@@ -70,23 +71,8 @@ async fn read_socket(
                                 Ok(input) => {
                                     match input.action {
                                         player::action_enums::Action::Move => match input.direction {
-                                            // player::direction_enums::Direction::North => {
-                                            //   println!("Player: {player_id} moved up!")
-                                            // }
-                                            // player::direction_enums::Direction::NorthWest => {}
-                                            // player::direction_enums::Direction::West => {
-                                            //      println!("Player: {player_id} moved left!")
-                                            // }
-                                            // player::direction_enums::Direction::SouthWest => {}
-                                            // player::direction_enums::Direction::South => {
-                                            //      println!("Player: {player_id} moved down!")
-                                            // }
-                                            // player::direction_enums::Direction::SouthEast => {}
-                                            // player::direction_enums::Direction::East => {
-                                            //      println!("Player: {player_id} moved right!")
-                                            // }
-                                            // player::direction_enums::Direction::NorthEast => {}
-                                            'w' | 'W' => {
+
+                                            Direction::North => {
                                                 let mut player_guard: tokio::sync::MutexGuard<
                                                     '_,
                                                     HashMap<Uuid, PlayerData>,
@@ -97,14 +83,14 @@ async fn read_socket(
                                                 //checking the value if its not None, as  option can be None
                                                 if let Some(player) = player_data {
                                                     //using godots convention where y is reversed
-                                                    player.position.y -= 1;
+                                                    player.position.y -= 1.0;
 
                                                     //broadcast the postiion
                                                     let broadcast_position = tx.send(BroadcastPosition { player_id, position: player.position });
                                                     match broadcast_position{
                                                         Ok(_) =>{
                                                             println!(
-                                                                "Player: {player_id} moved up! position {:?}",
+                                                                "Player: {player_id} moved North! position {:?}",
                                                                 player.position
                                                             )
                                                         }
@@ -115,20 +101,84 @@ async fn read_socket(
 
                                                 }
                                             }
-                                            'a' | 'A' => {
+
+                                            Direction::Northwest => {
+                                                let mut player_guard: tokio::sync::MutexGuard<
+                                                    '_,
+                                                    HashMap<Uuid, PlayerData>,
+                                                > = shared.lock().await;
+                                                let player_data: Option<&mut PlayerData> =
+                                                    player_guard.get_mut(&player_id);
+
+                                                //checking the value if its not None, as  option can be None
+                                                if let Some(player) = player_data {
+                                                    //using godots convention where y is reversed
+                                                    player.position.y -= FRAC_1_SQRT_2;
+                                                    player.position.x -= FRAC_1_SQRT_2;
+
+                                                    //broadcast the postiion
+                                                    let broadcast_position = tx.send(BroadcastPosition { player_id, position: player.position });
+                                                    match broadcast_position{
+                                                        Ok(_) =>{
+                                                            println!(
+                                                                "Player: {player_id} moved Northwest! position {:?}",
+                                                                player.position
+                                                            )
+                                                        }
+                                                        Err(error) =>{
+                                                            println!("broadcast Error: {error:?}")
+                                                        }
+                                                    }
+
+                                                }
+                                            }
+
+                                            Direction::Northeast => {
+                                                let mut player_guard: tokio::sync::MutexGuard<
+                                                    '_,
+                                                    HashMap<Uuid, PlayerData>,
+                                                > = shared.lock().await;
+                                                let player_data: Option<&mut PlayerData> =
+                                                    player_guard.get_mut(&player_id);
+
+                                                //checking the value if its not None, as  option can be None
+                                                if let Some(player) = player_data {
+                                                    //using godots convention where y is reversed
+                                                    player.position.y -= FRAC_1_SQRT_2;
+                                                    player.position.x += FRAC_1_SQRT_2;
+
+                                                    //broadcast the postiion
+                                                    let broadcast_position = tx.send(BroadcastPosition { player_id, position: player.position });
+                                                    match broadcast_position{
+                                                        Ok(_) =>{
+                                                            println!(
+                                                                "Player: {player_id} moved Northeast! position {:?}",
+                                                                player.position
+                                                            )
+                                                        }
+                                                        Err(error) =>{
+                                                            println!("broadcast Error: {error:?}")
+                                                        }
+                                                    }
+
+                                                }
+                                            }
+
+
+                                            Direction::West => {
                                                 let mut player_guard = shared.lock().await;
                                                 let player_data = player_guard.get_mut(&player_id);
 
                                                 //checking the value if its not None, as  option can be None
                                                 if let Some(player) = player_data {
-                                                    player.position.x -= 1;
+                                                    player.position.x -= 1.0;
 
                                                     //broadcast the position
                                                    let broadcast_position =  tx.send(BroadcastPosition { player_id, position: player.position });
                                                     match broadcast_position{
                                                         Ok(_) =>{
                                                             println!(
-                                                                "Player: {player_id} moved left! position {:?}",
+                                                                "Player: {player_id} moved West! position {:?}",
                                                                 player.position
                                                             )
                                                         }
@@ -138,21 +188,22 @@ async fn read_socket(
                                                     }
                                                 }
                                             }
-                                            's' | 'S' => {
+
+                                            Direction::South=> {
                                                 let mut player_guard = shared.lock().await;
                                                 let player_data = player_guard.get_mut(&player_id);
 
                                                 //checking the value if its not None, as option can be None
                                                 if let Some(player) = player_data {
                                                     //using godots convention where y is reversed
-                                                    player.position.y += 1;
+                                                    player.position.y += 1.0;
 
                                                     //broadcast the position
                                                     let broadcast_position = tx.send(BroadcastPosition { player_id, position: player.position });
                                                     match broadcast_position{
                                                         Ok(_) =>{
                                                             println!(
-                                                                "Player: {player_id} moved down! position {:?}",
+                                                                "Player: {player_id} moved South! position {:?}",
                                                                 player.position
                                                             )
                                                         }
@@ -162,21 +213,75 @@ async fn read_socket(
                                                     }
                                                 }
                                             }
-                                            'd' | 'D' => {
+
+                                            Direction::Southeast=> {
+                                                let mut player_guard = shared.lock().await;
+                                                let player_data = player_guard.get_mut(&player_id);
+
+                                                //checking the value if its not None, as option can be None
+                                                if let Some(player) = player_data {
+                                                    //using godots convention where y is reversed
+                                                    player.position.y += FRAC_1_SQRT_2;
+                                                    player.position.x += FRAC_1_SQRT_2;
+
+                                                    //broadcast the position
+                                                    let broadcast_position = tx.send(BroadcastPosition { player_id, position: player.position });
+                                                    match broadcast_position{
+                                                        Ok(_) =>{
+                                                            println!(
+                                                                "Player: {player_id} moved Southeast! position {:?}",
+                                                                player.position
+                                                            )
+                                                        }
+                                                        Err(error) =>{
+                                                            println!("broadcast Error: {error:?}")
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+
+                                            Direction::Southwest=> {
+                                                let mut player_guard = shared.lock().await;
+                                                let player_data = player_guard.get_mut(&player_id);
+
+                                                //checking the value if its not None, as option can be None
+                                                if let Some(player) = player_data {
+                                                    //using godots convention where y is reversed
+                                                    player.position.y += FRAC_1_SQRT_2;
+                                                    player.position.x -= FRAC_1_SQRT_2;
+
+                                                    //broadcast the position
+                                                    let broadcast_position = tx.send(BroadcastPosition { player_id, position: player.position });
+                                                    match broadcast_position{
+                                                        Ok(_) =>{
+                                                            println!(
+                                                                "Player: {player_id} moved Southwest! position {:?}",
+                                                                player.position
+                                                            )
+                                                        }
+                                                        Err(error) =>{
+                                                            println!("broadcast Error: {error:?}")
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Direction::East => {
                                                 let mut player_guard = shared.lock().await;
                                                 let player_data: Option<&mut PlayerData> =
                                                     player_guard.get_mut(&player_id);
 
                                                 //checking the value if its not None, as option can be None
                                                 if let Some(player) = player_data {
-                                                    player.position.x += 1;
+                                                    player.position.x += 1.0;
 
                                                     //broadcast the position
                                                     let broadcast_position = tx.send(BroadcastPosition { player_id, position: player.position });
                                                     match broadcast_position{
                                                         Ok(_) =>{
                                                             println!(
-                                                                "Player: {player_id} moved right! position {:?}",
+                                                                "Player: {player_id} moved East! position {:?}",
                                                                 player.position
                                                             )
                                                         }
@@ -187,7 +292,6 @@ async fn read_socket(
                                                 }
                                             }
 
-                                            _ => {}
                                         },
                                     }
                                 }
@@ -297,7 +401,7 @@ async fn main() -> io::Result<()> {
         let player = PlayerData {
             player_id: player_id.to_string(),
             player_name: format!("player_{player_count}"),
-            position: Position { x: 0, y: 0 },
+            position: Position { x: 0.0, y: 0.0 },
         };
 
         tokio::spawn(read_socket(

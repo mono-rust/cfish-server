@@ -3,11 +3,11 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize)]
 pub enum Direction {
     North,
-    NorthWest,
+    Northwest,
     West,
-    SouthWest,
+    Southwest,
     South,
-    SouthEast,
+    Southeast,
     East,
-    NorthEast,
+    Northeast,
 }
